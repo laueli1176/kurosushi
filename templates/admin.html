@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Kuro Sushi — Panel Admin</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+  :root{
+    --bg:#0b0d10; --panel:#14171c; --border:#23272e;
+    --red:#d81f26; --text:#e8e8e8; --muted:#8a8f98;
+    --green:#2ecc71; --yellow:#f1c40f; --blue:#3498db;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:'Segoe UI',Arial,sans-serif;}
+  header{padding:20px 28px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;}
+  header h1{margin:0;font-size:20px;letter-spacing:1px;}
+  header h1 span{color:var(--red);}
+  .tabs{display:flex;gap:8px;padding:14px 28px 0;}
+  .tab{padding:10px 18px;background:var(--panel);border:1px solid var(--border);border-radius:8px 8px 0 0;cursor:pointer;color:var(--muted);font-size:14px;}
+  .tab.active{color:var(--text);border-bottom:2px solid var(--red);}
+  main{padding:20px 28px;}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:16px;}
+  .card .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}
+  .card .id{font-weight:600;color:var(--red);}
+  .status-pill{font-size:11px;padding:3px 10px;border-radius:20px;text-transform:uppercase;letter-spacing:.5px;}
+  .status-recibido{background:#3a2f00;color:var(--yellow);}
+  .status-preparando{background:#0f2f4a;color:var(--blue);}
+  .status-listo{background:#0f3a1e;color:var(--green);}
+  .status-entregado{background:#222;color:var(--muted);}
+  .status-pago_pendiente{background:#3a1f00;color:#ff9d3f;}
+  .status-pago_rechazado{background:#3a0000;color:#ff5f5f;}
+  .pay-pill{font-size:11px;padding:3px 10px;border-radius:20px;text-transform:uppercase;letter-spacing:.5px;margin-left:6px;}
+  .pay-pendiente{background:#3a1f00;color:#ff9d3f;}
+  .pay-verificado{background:#0f3a1e;color:var(--green);}
+  .pay-rechazado{background:#3a0000;color:#ff5f5f;}
+  .pay-na{background:#222;color:var(--muted);}
+  .receipt-link{display:inline-block;margin-top:8px;color:var(--blue);font-size:12px;text-decoration:none;}
+  .verify-actions{display:flex;gap:8px;margin-top:10px;}
+  .btn-ok{background:var(--green);color:#04150a;border:none;padding:6px 12px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:600;}
+  .btn-reject{background:#c0392b;color:#fff;border:none;padding:6px 12px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:600;}
+  .items{font-size:13px;color:var(--muted);margin:10px 0;line-height:1.5;}
+  .total{font-size:16px;font-weight:600;margin:6px 0;}
+  .meta{font-size:12px;color:var(--muted);margin-bottom:10px;}
+  select{background:#1b1f26;color:var(--text);border:1px solid var(--border);padding:6px 8px;border-radius:6px;width:100%;}
+  table{width:100%;border-collapse:collapse;}
+  th,td{padding:10px;text-align:left;border-bottom:1px solid var(--border);font-size:14px;}
+  th{color:var(--muted);font-weight:500;font-size:12px;text-transform:uppercase;}
+  input[type=number]{background:#1b1f26;color:var(--text);border:1px solid var(--border);padding:5px 8px;border-radius:6px;width:90px;}
+  .toggle{cursor:pointer;}
+  .save-btn{background:var(--red);color:#fff;border:none;padding:5px 12px;border-radius:6px;cursor:pointer;font-size:12px;}
+  .login{max-width:320px;margin:100px auto;text-align:center;}
+  .login input{width:100%;padding:10px;margin-top:10px;border-radius:6px;border:1px solid var(--border);background:#1b1f26;color:var(--text);}
+  .login button{margin-top:12px;padding:10px 20px;background:var(--red);border:none;color:#fff;border-radius:6px;cursor:pointer;}
+  .cat-title{margin:22px 0 10px;color:var(--red);font-size:14px;text-transform:uppercase;letter-spacing:1px;}
+</style>
+</head>
+<body>
+
+<div id="login" class="login">
+  <h2>🍣 KURO<span style="color:var(--red)"> SUSHI</span></h2>
+  <p style="color:var(--muted)">Panel admin</p>
+  <input id="tokenInput" type="password" placeholder="Token de acceso">
+  <br><button onclick="login()">Entrar</button>
+</div>
+
+<div id="app" style="display:none;">
+  <header>
+    <h1>KURO<span>SUSHI</span> — Panel</h1>
+    <div id="clock" style="color:var(--muted);font-size:13px;"></div>
+  </header>
+  <div class="tabs">
+    <div class="tab active" id="tabOrders" onclick="switchTab('orders')">Pedidos en vivo</div>
+    <div class="tab" id="tabMenu" onclick="switchTab('menu')">Menú y precios</div>
+  </div>
+  <main>
+    <div id="ordersView" class="grid"></div>
+    <div id="menuView" style="display:none;"></div>
+  </main>
+</div>
+
+<script>
+let TOKEN = localStorage.getItem('kuro_token') || '';
+
+function login(){
+  TOKEN = document.getElementById('tokenInput').value.trim();
+  localStorage.setItem('kuro_token', TOKEN);
+  boot();
+}
+
+function switchTab(tab){
+  document.getElementById('tabOrders').classList.toggle('active', tab==='orders');
+  document.getElementById('tabMenu').classList.toggle('active', tab==='menu');
+  document.getElementById('ordersView').style.display = tab==='orders' ? 'grid' : 'none';
+  document.getElementById('menuView').style.display = tab==='menu' ? 'block' : 'none';
+  if(tab==='menu') loadMenu();
+}
+
+async function apiGet(path){
+  const r = await fetch(path + (path.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(TOKEN));
+  if(r.status === 401){ document.getElementById('app').style.display='none'; document.getElementById('login').style.display='block'; throw new Error('unauth'); }
+  return r.json();
+}
+async function apiPost(path, body){
+  const r = await fetch(path + '?token=' + encodeURIComponent(TOKEN), {
+    method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)
+  });
+  return r.json();
+}
+
+const STATUSES = ['pago_pendiente','recibido','preparando','listo','entregado','pago_rechazado'];
+
+async function loadOrders(){
+  try{
+    const orders = await apiGet('/api/orders');
+    const el = document.getElementById('ordersView');
+    if(orders.length === 0){ el.innerHTML = '<p style="color:var(--muted)">Aún no hay pedidos.</p>'; return; }
+    el.innerHTML = orders.map(o => `
+      <div class="card">
+        <div class="top">
+          <span class="id">Pedido #${o.id}</span>
+          <span class="status-pill status-${o.status}">${o.status}</span>
+        </div>
+        <div class="meta">${o.customer_name || 'Sin nombre'} · ${o.delivery_type}${o.address ? ' · ' + o.address : ''}</div>
+        <div class="items">${o.items.map(i => `${i.cantidad}x ${i.nombre}`).join('<br>')}</div>
+        <div class="total">Total: $${o.total.toFixed(0)}
+          <span class="pay-pill pay-${o.payment_status}">${o.payment_method} · ${o.payment_status}</span>
+        </div>
+        ${o.receipt ? `<div class="meta">📄 Monto leído: $${o.receipt.monto ?? '?'} · ${o.receipt.banco_emisor ?? ''} ${o.receipt.coincide_monto === false ? ' ⚠️ no coincide' : ''}</div>` : ''}
+        ${o.receipt_file ? `<a class="receipt-link" href="/receipts/${o.receipt_file}?token=${encodeURIComponent(TOKEN)}" target="_blank">Ver comprobante →</a>` : ''}
+        ${o.payment_method === 'spei' && o.payment_status === 'pendiente' ? `
+          <div class="verify-actions">
+            <button class="btn-ok" onclick="verifyPayment(${o.id}, 'verificar')">Verificar pago</button>
+            <button class="btn-reject" onclick="verifyPayment(${o.id}, 'rechazar')">Rechazar</button>
+          </div>` : ''}
+        <select onchange="updateStatus(${o.id}, this.value)" style="margin-top:10px;">
+          ${STATUSES.map(s => `<option value="${s}" ${s===o.status?'selected':''}>${s}</option>`).join('')}
+        </select>
+      </div>
+    `).join('');
+  }catch(e){}
+}
+
+async function updateStatus(id, status){
+  await apiPost('/api/orders/' + id + '/status', {status});
+  loadOrders();
+}
+
+async function verifyPayment(id, action){
+  await apiPost('/api/orders/' + id + '/verify-payment', {action});
+  loadOrders();
+}
+
+async function loadMenu(){
+  try{
+    const menu = await apiGet('/api/menu');
+    const el = document.getElementById('menuView');
+    let html = '';
+    for(const catId in menu){
+      const cat = menu[catId];
+      html += `<div class="cat-title">${cat.nombre}</div><table><tbody>`;
+      html += cat.items.map(it => `
+        <tr>
+          <td>${it.nombre}</td>
+          <td><input type="number" id="price_${it.id}" value="${it.precio}"></td>
+          <td><input type="checkbox" class="toggle" id="active_${it.id}" ${it.activo ? 'checked' : ''}></td>
+          <td><button class="save-btn" onclick="saveMenuItem('${it.id}')">Guardar</button></td>
+        </tr>
+      `).join('');
+      html += '</tbody></table>';
+    }
+    el.innerHTML = html;
+  }catch(e){}
+}
+
+async function saveMenuItem(itemId){
+  const precio = parseFloat(document.getElementById('price_' + itemId).value);
+  const activo = document.getElementById('active_' + itemId).checked;
+  await apiPost('/api/menu/' + itemId, {precio, activo});
+}
+
+function tick(){
+  document.getElementById('clock').innerText = new Date().toLocaleString('es-MX');
+}
+
+function boot(){
+  document.getElementById('login').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  loadOrders();
+  tick();
+  setInterval(loadOrders, 5000);
+  setInterval(tick, 1000);
+}
+
+if(TOKEN){ boot(); } else { document.getElementById('login').style.display='block'; }
+</script>
+</body>
+</html>
